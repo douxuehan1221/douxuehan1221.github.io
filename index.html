@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>实验次数计算器</title>
+<!-- 单文件零外部依赖：无 CDN / 无外链字体 / 无图片 / 无 JS 库，可直接 push 到 GitHub -->
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family:"Segoe UI","Microsoft YaHei","PingFang SC",Tahoma,sans-serif;
+  background:linear-gradient(135deg,#f5f7fa 0%,#c3cfe2 100%);
+  min-height:100vh; padding:20px; color:#222;
+}
+.container { max-width:880px; margin:0 auto; background:#fff; border-radius:20px;
+  box-shadow:0 15px 30px rgba(0,0,0,.1); overflow:hidden; }
+
+.header { background:linear-gradient(90deg,#4b6cb7 0%,#182848 100%); color:#fff; padding:30px; text-align:center; }
+.header h1 { font-size:2.1rem; margin-bottom:8px; }
+.header p { font-size:1rem; opacity:.92; line-height:1.6; }
+.content { padding:32px; }
+
+.q { margin-bottom:20px; padding:18px 20px; background:#f8f9ff; border-radius:14px; border-left:4px solid #4b6cb7; }
+.q.dyn { background:#fff6f0; border-left-color:#e8590c; }
+.q-title { font-size:1.1rem; font-weight:700; color:#182848; margin-bottom:12px; }
+.btn-group { display:flex; gap:12px; flex-wrap:wrap; }
+.btn-opt { flex:1; min-width:160px; padding:14px 18px; border:2px solid #e1e5ee; border-radius:10px;
+  background:#fff; cursor:pointer; transition:.2s; font-size:1rem; font-weight:600; color:#182848; text-align:center; }
+.btn-opt:hover { border-color:#4b6cb7; background:#f0f4ff; }
+.btn-opt.active { border-color:#4b6cb7; background:#eaf0ff; box-shadow:0 0 0 3px rgba(75,108,183,.15); }
+.step-dot { display:inline-block; width:26px; height:26px; line-height:26px; border-radius:50%;
+  background:#4b6cb7; color:#fff; font-weight:700; text-align:center; margin-right:8px; font-size:.85rem; }
+
+.input-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+.input-row label { font-weight:600; color:#333; min-width:150px; }
+.input-row input { flex:1; min-width:130px; padding:12px 14px; border:2px solid #e1e5ee;
+  border-radius:10px; font-size:1.05rem; }
+.input-row input:focus { border-color:#4b6cb7; outline:none; }
+.input-row input:disabled { background:#eef0f3; color:#888; cursor:not-allowed; }
+.input-row .unit { color:#666; font-size:.86rem; }
+.hidden { display:none !important; }
+
+.formula-box { background:#f0f4ff; border-radius:10px; padding:16px 18px; margin-top:20px; border-left:5px solid #4b6cb7; }
+.formula-box.dyn { background:#fff1e6; border-left-color:#e8590c; }
+.formula-box .eq { font-family:"Courier New",Consolas,monospace; color:#182848; font-weight:700;
+  text-align:center; padding:8px; line-height:1.7; word-break:break-all; }
+.formula-box ul { margin:8px 0 0 20px; font-size:.86rem; color:#444; line-height:1.9; }
+
+.calc-btn { width:100%; background:linear-gradient(90deg,#4b6cb7,#182848); color:#fff; border:none;
+  padding:16px; font-size:1.1rem; font-weight:700; border-radius:10px; cursor:pointer; margin-top:10px; }
+.calc-btn:hover { transform:translateY(-2px); box-shadow:0 6px 14px rgba(24,40,72,.3); }
+
+.result-box { background:#f8f9fa; border-radius:15px; padding:28px; margin-top:22px;
+  text-align:center; border:2px dashed #c3cfe2; }
+.result-box .lbl { font-size:1.2rem; font-weight:600; color:#333; margin-bottom:10px; }
+.result-box .big { font-size:3.2rem; font-weight:800; color:#4b6cb7; }
+.result-box .big small { font-size:1.3rem; display:block; color:#555; font-weight:600; margin-top:6px; }
+.result-box .desc { font-size:1rem; color:#555; line-height:1.9; margin-top:14px; text-align:left; }
+.steps { text-align:left; background:#fff; border-radius:10px; padding:14px 18px; margin-top:14px;
+  font-size:.88rem; color:#333; line-height:1.9; border:1px solid #eee; white-space:pre-line;
+  font-family:Consolas,"Courier New",monospace; }
+.warn { background:#fff8e1; color:#856404; padding:14px 16px; border-radius:10px; margin-top:14px;
+  font-size:.9rem; border-left:4px solid #ffc107; text-align:left; line-height:1.7; }
+.footer { text-align:center; padding:18px; color:#999; font-size:.82rem; border-top:1px solid #eee; line-height:1.8; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>🧪 实验次数计算器</h1>
+  </div>
+
+  <div class="content">
+
+    <div class="q" id="q1">
+      <div class="q-title"><span class="step-dot">1</span>您是否有预估概率？</div>
+      <div class="btn-group">
+        <div class="btn-opt active" data-q="q1" data-val="no">否，使用默认概率 p = 1/2</div>
+        <div class="btn-opt" data-q="q1" data-val="yes">是，我有预估概率</div>
+      </div>
+    </div>
+
+    <div class="q hidden" id="q2">
+      <div class="q-title"><span class="step-dot">2</span>您的预估概率是如何得到的？</div>
+      <div class="btn-group">
+        <div class="btn-opt active" data-q="q2" data-val="theory">理论计算得到</div>
+        <div class="btn-opt" data-q="q2" data-val="freq">过往实验的频率预估</div>
+      </div>
+    </div>
+
+    <div class="q hidden" id="pStatic">
+      <div class="q-title"><span class="step-dot">3</span>基本参数</div>
+      <div class="input-row">
+        <label for="p">预估概率 p</label>
+        <input type="number" id="p" min="0.001" max="0.999" step="0.001" value="0.5">
+        <span class="unit">0 &lt; p &lt; 1</span>
+      </div>
+      <div class="input-row">
+        <label for="eps">可容忍误差 ε</label>
+        <input type="number" id="eps" min="0.001" max="0.5" step="0.001" value="0.01">
+        <span class="unit">如 0.01 = ±1%</span>
+      </div>
+      <div class="input-row">
+        <label for="tau">置信水平 τ</label>
+        <input type="number" id="tau" min="0.5" max="0.99" step="0.01" value="0.95">
+        <span class="unit">如 0.95 = 95%</span>
+      </div>
+    </div>
+
+    <div class="q dyn hidden" id="pDyn">
+      <div class="q-title"><span class="step-dot">3</span>已有实验情况</div>
+      <div class="input-row">
+        <label for="p0">理论概率 p₀</label>
+        <input type="number" id="p0" min="0.001" max="0.999" step="0.001" value="0.1">
+        <span class="unit">标称 / 理论真值</span>
+      </div>
+      <div class="input-row">
+        <label for="Nk">已完成次数 N<sub>k</sub></label>
+        <input type="number" id="Nk" min="1" max="100000" step="1" value="220">
+        <span class="unit">实验已做过多少次</span>
+      </div>
+      <div class="input-row">
+        <label for="pk">当前观测频率 p<sub>k</sub></label>
+        <input type="number" id="pk" min="0" max="1" step="0.0001" value="0.0955">
+        <span class="unit">已完成 N<sub>k</sub> 次中的出现频率</span>
+      </div>
+      <div class="input-row">
+        <label for="epsm">目标误差 ε</label>
+        <input type="number" id="epsm" min="0.000001" max="0.5" step="0.001" value="0.01">
+        <span class="unit">公式定义 ε = |p<sub>k</sub> − p₀|</span>
+      </div>
+      <div class="input-row">
+        <label for="taum">置信水平 τ</label>
+        <input type="number" id="taum" min="0.5" max="0.99" step="0.01" value="0.95">
+        <span class="unit">组内按 ε 升序取到的百分位</span>
+      </div>
+      <button class="calc-btn" id="fillEps" style="background:#e8590c;font-size:.95rem;padding:10px;">
+        ↧ 按当前频率填入 ε = |p<sub>k</sub> − p₀|
+      </button>
+    </div>
+
+    <button class="calc-btn" id="calc">📊 计算所需实验次数</button>
+
+    <div class="formula-box" id="boxStatic">
+      <div class="eq">N = 1.265 · [p(1−p)]<sup>0.968</sup> · ε<sup>−1.930</sup> · (1−τ)<sup>−0.426</sup></div>
+    </div>
+
+    <div class="formula-box dyn hidden" id="boxDyn">
+      <div class="eq">ΔN = 3.042762 · [p<sub>k</sub>(1−p<sub>k</sub>)]<sup>−0.007620</sup> · ε<sup>0.002417</sup> · (1−τ)<sup>0.021733</sup> · (N<sub>k</sub>)<sup>0.828660</sup></div>
+      <ul>
+        <li>ΔN = 下一步还需追加的实验次数；累计总量 = N<sub>k</sub> + ΔN</li>
+        <li>ε = |p<sub>k</sub> − p₀|；τ = 同一 (n₀, p₀) 组内按 ε 升序取到的百分位</li>
+        <li>拟合优度 R² = 0.941543（有效样本 3425 个）</li>
+      </ul>
+    </div>
+
+    <div class="result-box hidden" id="res">
+      <div class="lbl" id="resLbl">推荐实验次数</div>
+      <div class="big" id="resNum">0</div>
+      <div class="desc" id="resDesc"></div>
+      <div class="steps hidden" id="resSteps"></div>
+    </div>
+
+    <div class="warn hidden" id="warn"></div>
+  </div>
+
+  <div class="footer">概率置信度评估模型 · 单文件零外部依赖</div>
+</div>
+
+<script>
+var K = {
+  dynC: 3.042762, dynA: -0.007620, dynB: 0.002417, dynD: 0.021733, dynE: 0.828660,
+  staC: 1.265, staA: 0.968, staB: -1.930, staD: -0.426
+};
+
+function N_static(p, eps, tau) {
+  return K.staC * Math.pow(p * (1 - p), K.staA)
+               * Math.pow(eps, K.staB)
+               * Math.pow(1 - tau, K.staD);
+}
+
+function dN_dynamic(pk, eps, tau, Nk) {
+  return K.dynC * Math.pow(pk * (1 - pk), K.dynA)
+               * Math.pow(eps, K.dynB)
+               * Math.pow(1 - tau, K.dynD)
+               * Math.pow(Nk, K.dynE);
+}
+
+function ceil1(x) {
+  if (!isFinite(x) || isNaN(x)) return 1;
+  return Math.max(1, Math.ceil(x - 1e-9));
+}
+
+var src = 'no', way = 'theory';
+function $(id) { return document.getElementById(id); }
+
+function syncPanels() {
+  var isStatic = (src === 'no' || (src === 'yes' && way === 'theory'));
+  var isDyn    = (src === 'yes' && way === 'freq');
+  $('pStatic').classList.toggle('hidden', !isStatic);
+  $('pDyn').classList.toggle('hidden', !isDyn);
+  $('boxStatic').classList.toggle('hidden', isDyn);
+  $('boxDyn').classList.toggle('hidden', !isDyn);
+  $('q2').classList.toggle('hidden', src === 'no');
+  $('p').disabled = (src === 'no');
+  if (src === 'no') $('p').value = 0.5;
+}
+
+Array.prototype.forEach.call(document.querySelectorAll('.btn-opt[data-q]'), function (btn) {
+  btn.addEventListener('click', function () {
+    var q = btn.getAttribute('data-q'), v = btn.getAttribute('data-val');
+    Array.prototype.forEach.call(document.querySelectorAll('#' + q + ' .btn-opt'), function (b) {
+      b.classList.remove('active');
+    });
+    btn.classList.add('active');
+    if (q === 'q1') src = v;
+    if (q === 'q2') way = v;
+    syncPanels();
+  });
+});
+
+$('fillEps').addEventListener('click', function () {
+  var p0 = parseFloat($('p0').value), pk = parseFloat($('pk').value);
+  if (!isNaN(p0) && !isNaN(pk)) $('epsm').value = Math.abs(pk - p0).toFixed(4);
+});
+
+function num(id, min, max, name) {
+  var v = parseFloat($(id).value);
+  if (isNaN(v) || v < min || v > max) {
+    alert('请填写有效的' + name + '（' + min + ' ~ ' + max + '）');
+    return null;
+  }
+  return v;
+}
+
+$('calc').addEventListener('click', function () {
+  var res = $('res'), warn = $('warn');
+  warn.classList.add('hidden');
+
+  var label = '', big = 0, detail = '', steps = '';
+
+  if (src === 'no' || way === 'theory') {
+    var p, eps, tau;
+    if (src === 'no') { p = 0.5; }
+    else { if ((p = num('p', 0.001, 0.999, '预估概率')) === null) return; }
+    if ((eps = num('eps', 0.001, 0.5, '可容忍误差')) === null) return;
+    if ((tau = num('tau', 0.5, 0.99, '置信水平')) === null) return;
+
+    var N = N_static(p, eps, tau);
+    big = ceil1(N);
+    label = '推荐总实验次数 N';
+    detail =
+      'p(1−p) = ' + (p * (1 - p)).toFixed(6) +
+        '，[p(1−p)]<sup>0.968</sup> = ' + Math.pow(p * (1 - p), K.staA).toFixed(6) + '<br>' +
+      'ε<sup>−1.930</sup> = ' + Math.pow(eps, K.staB).toFixed(4) +
+        '，(1−τ)<sup>−0.426</sup> = ' + Math.pow(1 - tau, K.staD).toFixed(6) + '<br>' +
+      'N = 1.265 × ' + Math.pow(p * (1 - p), K.staA).toFixed(6) + ' × ' +
+        Math.pow(eps, K.staB).toFixed(4) + ' × ' + Math.pow(1 - tau, K.staD).toFixed(6) +
+        ' = <b>' + N.toFixed(2) + '</b> → 向上取整 <b>' + big + '</b> 次';
+
+    if (N > 250) {
+      warn.innerHTML = '⚠️ 样本量较大，若抽样比 n / N<sub>pop</sub> &gt; 5%，建议启用有限总体校正（FPC）。';
+      warn.classList.remove('hidden');
+    }
+
+  } else {
+    var p0 = num('p0', 0.001, 0.999, '理论概率 p₀'); if (p0 === null) return;
+    var Nk = num('Nk', 1, 100000, '已完成次数 Nk');  if (Nk === null) return;
+    var pk = num('pk', 0, 1, '当前观测频率 pk');     if (pk === null) return;
+    var eps = num('epsm', 1e-6, 0.5, '目标误差 ε');  if (eps === null) return;
+    var tau = num('taum', 0.5, 0.99, '置信水平 τ');  if (tau === null) return;
+
+    var dev = Math.abs(pk - p0);
+    var dN  = dN_dynamic(pk, eps, tau, Nk);
+    var add = ceil1(dN);
+    big = Nk + add;
+    label = '累计所需实验次数 Nk + ΔN';
+
+    detail =
+      '已完成 <b>' + Nk + '</b> 次，p<sub>k</sub> = ' + pk + '，p₀ = ' + p0 +
+        '，|p<sub>k</sub>−p₀| = <b>' + dev.toFixed(4) + '</b>（本次 ε = ' + eps + '）<br>' +
+      '[p<sub>k</sub>(1−p<sub>k</sub>)]<sup>−0.007620</sup> = ' + Math.pow(pk * (1 - pk), K.dynA).toFixed(6) + '｜' +
+      'ε<sup>0.002417</sup> = ' + Math.pow(eps, K.dynB).toFixed(6) + '｜' +
+      '(1−τ)<sup>0.021733</sup> = ' + Math.pow(1 - tau, K.dynD).toFixed(6) + '｜' +
+      '(N<sub>k</sub>)<sup>0.828660</sup> = ' + Math.pow(Nk, K.dynE).toFixed(4) + '<br>' +
+      'ΔN = 3.042762 × ' + Math.pow(pk * (1 - pk), K.dynA).toFixed(6) + ' × ' +
+        Math.pow(eps, K.dynB).toFixed(6) + ' × ' + Math.pow(1 - tau, K.dynD).toFixed(6) + ' × ' +
+        Math.pow(Nk, K.dynE).toFixed(4) + ' = <b>' + dN.toFixed(2) + '</b> → 追加 <b>' + add + '</b> 次<br>' +
+      '<b>累计总量 = ' + Nk + ' + ' + add + ' = ' + big + ' 次</b>';
+
+    steps = '序贯追加演示（每步按增量公式重新评估）\n';
+    var n = Nk, pp = pk, g = 0;
+    steps += '节点 0：N = ' + n + '，p̂ = ' + pp.toFixed(4) + '\n';
+    while (g++ < 6) {
+      var inc = dN_dynamic(pp, eps, tau, n);
+      var st  = ceil1(inc);
+      if (st <= 0) break;
+      n += st;
+      var sd = Math.sqrt(pp * (1 - pp) / n);
+      steps += '第 ' + g + ' 步：ΔN = ' + inc.toFixed(2) + ' → 追加 ' + st + ' 次 → N = ' + n +
+               '，1σ 误差收窄至 ±' + (sd * 100).toFixed(2) + '%\n';
+      if (inc < 1 || sd <= eps) break;
+    }
+    steps += '说明：实际追加后须以新观测频率回代重算 ΔN。';
+
+    if (dev > eps) {
+      warn.innerHTML = '⚠️ 当前偏差 |p<sub>k</sub>−p₀| = ' + dev.toFixed(4) +
+        ' 已大于目标 ε = ' + eps + '，建议优先排查质量问题，而非单纯追加抽样。';
+      warn.classList.remove('hidden');
+    }
+  }
+
+  $('resLbl').textContent = label;
+  $('resNum').innerHTML = big + '<small>次</small>';
+  $('resDesc').innerHTML = detail;
+  var stEl = $('resSteps');
+  stEl.innerHTML = steps;
+  stEl.classList.toggle('hidden', !steps);
+  res.classList.remove('hidden');
+  res.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+
+window.addEventListener('load', syncPanels);
+</script>
+</body>
+</html>
